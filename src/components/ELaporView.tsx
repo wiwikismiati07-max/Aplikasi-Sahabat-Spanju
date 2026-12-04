@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   AlertTriangle,
   Printer,
@@ -18,6 +18,7 @@ import {
   ChevronDown,
   ChevronUp,
   FileCheck2,
+  Check,
 } from 'lucide-react';
 import { ELaporRecord, SiswaMaster, UserProfile } from '../types';
 import {
@@ -41,6 +42,348 @@ interface ELaporViewProps {
   onOpenMenu: () => void;
   onOpenLogin?: () => void;
 }
+
+const PENYADARAN_OPTIONS: string[] = [
+  'Memberikan layanan konseling individual untuk meningkatkan kesadaran siswa tentang perilaku positif, empati, dan tanggung jawab.',
+  'Memberikan pembinaan karakter melalui refleksi diri, penguatan budi pekerti, dan penanaman nilai saling menghargai.',
+  'Melaksanakan pendekatan persuasif melalui dialog antara siswa, guru BK, dan wali kelas.',
+  'Memberikan edukasi tentang dampak perilaku yang dilakukan terhadap diri sendiri maupun orang lain.',
+  'Mengajak siswa membuat komitmen untuk memperbaiki perilaku dan tidak mengulangi perbuatannya.',
+];
+
+const PENCEGAHAN_OPTIONS: string[] = [
+  'Melaksanakan pemantauan perilaku siswa secara berkala oleh wali kelas dan guru BK.',
+  'Memberikan edukasi tentang disiplin, tanggung jawab, toleransi, dan budaya saling menghormati.',
+  'Melaksanakan sosialisasi pencegahan perundungan dan tindak kekerasan di lingkungan sekolah.',
+  'Meningkatkan pengawasan di lingkungan sekolah melalui kolaborasi guru piket, wali kelas, dan guru BK.',
+  'Melakukan komunikasi dan koordinasi dengan orang tua untuk memperkuat pembinaan siswa di rumah.',
+  'Mengoptimalkan peran teman sebaya melalui program Pass Temenan.',
+];
+
+const PENANGANAN_RESPON_OPTIONS: string[] = [
+  'Melakukan klarifikasi dan pengumpulan informasi dari pihak-pihak terkait secara objektif dan rahasia.',
+  'Memberikan layanan konseling kepada siswa yang terlibat sesuai kebutuhan dan kondisi masing-masing.',
+  'Melaksanakan mediasi secara proporsional apabila memungkinkan dan aman bagi seluruh pihak.',
+  'Melakukan koordinasi antara guru BK, wali kelas, dan orang tua dalam menentukan langkah penanganan.',
+  'Melakukan pendampingan terhadap siswa yang terdampak serta memberikan pembinaan kepada siswa yang melakukan pelanggaran.',
+  'Melibatkan Tim TPPK sesuai dengan jenis dan tingkat permasalahan yang dilaporkan.',
+];
+
+const PELAPORAN_OPTIONS: string[] = [
+  'Mencatat hasil penanganan kasus ke dalam aplikasi SIAP SPANJU sebagai dokumentasi dan bahan monitoring.',
+  'Menyusun berita acara penanganan kasus serta mendokumentasikan hasil tindak lanjut.',
+  'Melaporkan perkembangan penanganan kasus kepada kepala sekolah sesuai prosedur yang berlaku.',
+  'Melakukan koordinasi dengan wali kelas, guru BK, orang tua, dan Tim TPPK sesuai kebutuhan.',
+  'Memperbarui status penanganan kasus secara berkala hingga permasalahan dinyatakan selesai atau dialihkan sesuai prosedur.',
+  'Menjaga kerahasiaan identitas dan informasi siswa dalam seluruh proses pelaporan.',
+];
+
+const TINDAK_LANJUT_OPTIONS: string[] = [
+  'Siswa membuat kesepakatan untuk memperbaiki perilaku dan tidak mengulangi pelanggaran.',
+  'Melaksanakan pemantauan perkembangan perilaku siswa secara berkala oleh guru BK dan wali kelas.',
+  'Melakukan konseling lanjutan untuk memastikan perubahan perilaku ke arah yang lebih positif.',
+  'Melakukan komunikasi berkala dengan orang tua terkait perkembangan siswa.',
+  'Melakukan evaluasi hasil penanganan untuk mengetahui tingkat keberhasilan pembinaan.',
+  'Menutup kasus setelah dilakukan evaluasi dan dipastikan tindak lanjut telah dilaksanakan sesuai prosedur.',
+  'Melanjutkan penanganan melalui koordinasi dengan pihak terkait apabila permasalahan belum terselesaikan.',
+];
+
+const KETERANGAN_OPTIONS: string[] = [
+  'Penanganan dilakukan dengan mengutamakan prinsip edukatif, humanis, kolaboratif, dan menjaga kerahasiaan siswa.',
+  'Identitas siswa dan seluruh informasi terkait kasus bersifat rahasia dan hanya dapat diakses oleh petugas berwenang.',
+  'Penanganan dilakukan berdasarkan hasil klarifikasi dan mempertimbangkan kepentingan terbaik bagi siswa.',
+  'Orang tua telah diinformasikan mengenai perkembangan penanganan sesuai kebutuhan.',
+  'Kasus masih dalam proses pemantauan dan evaluasi oleh guru BK serta wali kelas.',
+  'Permasalahan telah ditindaklanjuti dan perkembangan siswa menunjukkan perubahan positif.',
+];
+
+const parseChecklistValue = (value: string, options: string[]) => {
+  if (!value || !value.trim()) {
+    return { selected: [] as string[], isLainnya: false, lainnyaText: '' };
+  }
+  const lines = value
+    .split('\n')
+    .map((line) => line.replace(/^[•\-*]\s*/, '').trim())
+    .filter(Boolean);
+
+  const selected: string[] = [];
+  const customParts: string[] = [];
+
+  for (const line of lines) {
+    if (options.includes(line)) {
+      if (!selected.includes(line)) {
+        selected.push(line);
+      }
+    } else {
+      const cleanedCustom = line.replace(/^Lainnya\s*:\s*/i, '').trim();
+      if (cleanedCustom) {
+        customParts.push(cleanedCustom);
+      }
+    }
+  }
+
+  return {
+    selected,
+    isLainnya: customParts.length > 0,
+    lainnyaText: customParts.join('; '),
+  };
+};
+
+const serializeChecklistValue = (
+  selected: string[],
+  isLainnya: boolean,
+  lainnyaText: string
+): string => {
+  const items = [...selected];
+  const trimmedCustom = lainnyaText.trim();
+  if (isLainnya && trimmedCustom) {
+    items.push(`Lainnya: ${trimmedCustom}`);
+  }
+  return items.join('\n');
+};
+
+interface MultiSelectChecklistFieldProps {
+  label: string;
+  helperText?: string;
+  placeholder: string;
+  options: string[];
+  value: string;
+  onChange: (val: string) => void;
+  uppercaseLabel?: boolean;
+}
+
+const MultiSelectChecklistField: React.FC<MultiSelectChecklistFieldProps> = ({
+  label,
+  helperText,
+  placeholder,
+  options,
+  value,
+  onChange,
+  uppercaseLabel = false,
+}) => {
+  const initialParsed = parseChecklistValue(value, options);
+  const [isOpen, setIsOpen] = useState(false);
+  const [selected, setSelected] = useState<string[]>(initialParsed.selected);
+  const [isLainnya, setIsLainnya] = useState<boolean>(initialParsed.isLainnya);
+  const [lainnyaText, setLainnyaText] = useState<string>(initialParsed.lainnyaText);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    if (isOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isOpen]);
+
+  const emit = (nextSelected: string[], nextIsLainnya: boolean, nextLainnyaText: string) => {
+    onChange(serializeChecklistValue(nextSelected, nextIsLainnya, nextLainnyaText));
+  };
+
+  const toggleOption = (opt: string) => {
+    const nextSelected = selected.includes(opt)
+      ? selected.filter((item) => item !== opt)
+      : [...selected, opt];
+    setSelected(nextSelected);
+    emit(nextSelected, isLainnya, lainnyaText);
+  };
+
+  const toggleLainnya = () => {
+    const nextIsLainnya = !isLainnya;
+    setIsLainnya(nextIsLainnya);
+    emit(selected, nextIsLainnya, lainnyaText);
+  };
+
+  const handleLainnyaTextChange = (txt: string) => {
+    setLainnyaText(txt);
+    emit(selected, true, txt);
+  };
+
+  const removeSelectedItem = (opt: string) => {
+    const nextSelected = selected.filter((item) => item !== opt);
+    setSelected(nextSelected);
+    emit(nextSelected, isLainnya, lainnyaText);
+  };
+
+  const clearLainnya = () => {
+    setIsLainnya(false);
+    setLainnyaText('');
+    emit(selected, false, '');
+  };
+
+  const totalChosen = selected.length + (isLainnya && lainnyaText.trim() ? 1 : 0);
+
+  return (
+    <div ref={containerRef} className="space-y-1.5">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <label
+            className={
+              uppercaseLabel
+                ? 'block text-xs font-bold text-slate-700 uppercase tracking-wider'
+                : 'block text-[11px] font-bold text-slate-800'
+            }
+          >
+            {label}
+          </label>
+          {helperText && (
+            <p className="text-[10px] text-slate-500 leading-snug mt-0.5">{helperText}</p>
+          )}
+        </div>
+        {totalChosen > 0 && (
+          <span className="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full whitespace-nowrap flex-shrink-0">
+            {totalChosen} dipilih
+          </span>
+        )}
+      </div>
+
+      {/* Dropdown Trigger Button */}
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-left text-xs bg-white border rounded-xl transition-all cursor-pointer ${
+          isOpen
+            ? 'border-rose-500 ring-2 ring-rose-500/20 text-slate-900'
+            : 'border-slate-300 hover:border-slate-400 text-slate-700'
+        }`}
+      >
+        <span className={`truncate ${totalChosen > 0 ? 'font-semibold text-slate-800' : 'text-slate-400'}`}>
+          {totalChosen > 0
+            ? `${totalChosen} pilihan terpilih — klik untuk ubah checklist`
+            : placeholder}
+        </span>
+        {isOpen ? (
+          <ChevronUp className="w-4 h-4 text-rose-600 flex-shrink-0" />
+        ) : (
+          <ChevronDown className="w-4 h-4 text-slate-400 flex-shrink-0" />
+        )}
+      </button>
+
+      {/* Expandable Inline Checklist Panel */}
+      {isOpen && (
+        <div className="bg-white border border-rose-200 rounded-xl shadow-md p-2.5 space-y-1.5 animate-in fade-in duration-150">
+          <div className="max-h-56 overflow-y-auto space-y-1 pr-1">
+            {options.map((opt, idx) => {
+              const checked = selected.includes(opt);
+              return (
+                <label
+                  key={opt}
+                  className={`flex items-start gap-2.5 p-2 rounded-lg border text-[11px] leading-relaxed cursor-pointer transition-colors ${
+                    checked
+                      ? 'bg-rose-50/80 border-rose-300 text-slate-900 font-medium'
+                      : 'bg-slate-50/60 border-transparent hover:bg-slate-100 text-slate-700'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleOption(opt)}
+                    className="mt-0.5 w-3.5 h-3.5 rounded border-slate-300 text-rose-600 focus:ring-rose-500 flex-shrink-0 cursor-pointer accent-rose-600"
+                  />
+                  <span>
+                    <strong className="text-slate-500 mr-1">{idx + 1}.</strong>
+                    {opt}
+                  </span>
+                </label>
+              );
+            })}
+
+            {/* Opsi Lainnya */}
+            <div
+              className={`p-2 rounded-lg border transition-colors ${
+                isLainnya
+                  ? 'bg-amber-50/80 border-amber-300'
+                  : 'bg-slate-50/60 border-transparent hover:bg-slate-100'
+              }`}
+            >
+              <label className="flex items-center gap-2.5 text-[11px] font-bold text-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isLainnya}
+                  onChange={toggleLainnya}
+                  className="w-3.5 h-3.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500 flex-shrink-0 cursor-pointer accent-amber-600"
+                />
+                <span>Lainnya (tulis keterangan/kegiatan tambahan)</span>
+              </label>
+              {isLainnya && (
+                <textarea
+                  rows={2}
+                  value={lainnyaText}
+                  onChange={(e) => handleLainnyaTextChange(e.target.value)}
+                  placeholder="Tuliskan pilihan lainnya di sini..."
+                  className="mt-2 w-full p-2 text-xs bg-white border border-amber-300 rounded-lg focus:ring-2 focus:ring-amber-500 text-slate-800"
+                />
+              )}
+            </div>
+          </div>
+
+          <div className="pt-1.5 border-t border-slate-100 flex items-center justify-between gap-2">
+            <span className="text-[10px] text-slate-500">
+              Dapat memilih lebih dari satu opsi
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsOpen(false)}
+              className="inline-flex items-center gap-1 px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold rounded-lg cursor-pointer transition-colors"
+            >
+              <Check className="w-3 h-3" />
+              <span>Selesai</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Selected Summary Preview */}
+      {totalChosen > 0 && !isOpen && (
+        <div className="space-y-1 pt-0.5">
+          {selected.map((item) => (
+            <div
+              key={item}
+              className="flex items-start justify-between gap-2 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px] text-slate-700 leading-snug"
+            >
+              <span className="flex items-start gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 mt-0.5 flex-shrink-0" />
+                <span>{item}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => removeSelectedItem(item)}
+                className="text-slate-400 hover:text-rose-600 p-0.5 cursor-pointer flex-shrink-0"
+                title="Hapus pilihan ini"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          ))}
+          {isLainnya && lainnyaText.trim() && (
+            <div className="flex items-start justify-between gap-2 px-2.5 py-1.5 bg-amber-50/70 border border-amber-200 rounded-lg text-[11px] text-amber-950 leading-snug">
+              <span className="flex items-start gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-amber-600 mt-0.5 flex-shrink-0" />
+                <span>
+                  <strong>Lainnya:</strong> {lainnyaText.trim()}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={clearLainnya}
+                className="text-amber-500 hover:text-rose-600 p-0.5 cursor-pointer flex-shrink-0"
+                title="Hapus isian lainnya"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const ELaporView: React.FC<ELaporViewProps> = ({
   eLaporList,
@@ -77,6 +420,7 @@ export const ELaporView: React.FC<ELaporViewProps> = ({
   const [kategoriKasus, setKategoriKasus] = useState<ELaporRecord['kategoriKasus']>('Verbal');
   const [tandaTanganUrl, setTandaTanganUrl] = useState('');
   const [showPilarSection, setShowPilarSection] = useState(true);
+  const [formResetKey, setFormResetKey] = useState(0);
 
   // Submission feedback banner
   const [submitSuccessCode, setSubmitSuccessCode] = useState<string | null>(null);
@@ -127,6 +471,7 @@ export const ELaporView: React.FC<ELaporViewProps> = ({
     setKategoriKasus('Verbal');
     setTandaTanganUrl('');
     setFormError('');
+    setFormResetKey((prev) => prev + 1);
   };
 
   const handlePublicSubmit = (e: React.FormEvent) => {
@@ -530,83 +875,67 @@ export const ELaporView: React.FC<ELaporViewProps> = ({
 
             {showPilarSection && (
               <div className="space-y-4 pt-2 border-t border-slate-200/80">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
-                      1. Kegiatan Penyadaran
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={kegiatanPenyadaran}
-                      onChange={(e) => setKegiatanPenyadaran(e.target.value)}
-                      placeholder="Upaya konseling refleksi empati & budi pekerti..."
-                      className="w-full p-2 text-xs bg-white border border-slate-200 rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
-                      2. Kegiatan Pencegahan
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={kegiatanPencegahan}
-                      onChange={(e) => setKegiatanPencegahan(e.target.value)}
-                      placeholder="Langkah antisipatif agar tidak terulang kembali..."
-                      className="w-full p-2 text-xs bg-white border border-slate-200 rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
-                      3. Kegiatan Penanganan Respon
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={kegiatanPenangananRespon}
-                      onChange={(e) => setKegiatanPenangananRespon(e.target.value)}
-                      placeholder="Tindakan mediasi kekeluargaan / BK / TPPK..."
-                      className="w-full p-2 text-xs bg-white border border-slate-200 rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
-                      4. Kegiatan Pelaporan
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={kegiatanPelaporan}
-                      onChange={(e) => setKegiatanPelaporan(e.target.value)}
-                      placeholder="Pencatatan berita acara & koordinasi kepala sekolah..."
-                      className="w-full p-2 text-xs bg-white border border-slate-200 rounded-lg"
-                    />
-                  </div>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <MultiSelectChecklistField
+                    key={`penyadaran-${formResetKey}`}
+                    label="1. Kegiatan Penyadaran"
+                    helperText="Upaya membangun kesadaran, empati, dan perubahan perilaku siswa."
+                    placeholder="Pilih satu atau lebih kegiatan penyadaran..."
+                    options={PENYADARAN_OPTIONS}
+                    value={kegiatanPenyadaran}
+                    onChange={setKegiatanPenyadaran}
+                  />
+                  <MultiSelectChecklistField
+                    key={`pencegahan-${formResetKey}`}
+                    label="2. Kegiatan Pencegahan"
+                    helperText="Langkah antisipatif agar permasalahan tidak terulang."
+                    placeholder="Pilih satu atau lebih kegiatan pencegahan..."
+                    options={PENCEGAHAN_OPTIONS}
+                    value={kegiatanPencegahan}
+                    onChange={setKegiatanPencegahan}
+                  />
+                  <MultiSelectChecklistField
+                    key={`respon-${formResetKey}`}
+                    label="3. Kegiatan Penanganan Respon"
+                    helperText="Tindakan konkret setelah menerima laporan atau pengaduan."
+                    placeholder="Pilih satu atau lebih tindakan penanganan respon..."
+                    options={PENANGANAN_RESPON_OPTIONS}
+                    value={kegiatanPenangananRespon}
+                    onChange={setKegiatanPenangananRespon}
+                  />
+                  <MultiSelectChecklistField
+                    key={`pelaporan-${formResetKey}`}
+                    label="4. Kegiatan Pelaporan"
+                    helperText="Dokumentasi dan koordinasi tindak lanjut."
+                    placeholder="Pilih satu atau lebih bentuk pelaporan..."
+                    options={PELAPORAN_OPTIONS}
+                    value={kegiatanPelaporan}
+                    onChange={setKegiatanPelaporan}
+                  />
                 </div>
 
                 {/* Tindak Lanjut & Keterangan */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      Tindak Lanjut Kasus
-                    </label>
-                    <input
-                      type="text"
-                      value={tindakLanjut}
-                      onChange={(e) => setTindakLanjut(e.target.value)}
-                      placeholder="Contoh: Kesepakatan SP Damai & pemantauan berkala..."
-                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 text-slate-800"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      Keterangan Tambahan
-                    </label>
-                    <input
-                      type="text"
-                      value={keterangan}
-                      onChange={(e) => setKeterangan(e.target.value)}
-                      placeholder="Catatan kerahasiaan atau status siswa..."
-                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-rose-500 text-slate-800"
-                    />
-                  </div>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2 border-t border-slate-200/70">
+                  <MultiSelectChecklistField
+                    key={`tindak-lanjut-${formResetKey}`}
+                    label="Tindak Lanjut Kasus"
+                    helperText="Dapat memilih beberapa tindak lanjut kasus."
+                    placeholder="Pilih satu atau lebih tindak lanjut kasus..."
+                    options={TINDAK_LANJUT_OPTIONS}
+                    value={tindakLanjut}
+                    onChange={setTindakLanjut}
+                    uppercaseLabel={true}
+                  />
+                  <MultiSelectChecklistField
+                    key={`keterangan-${formResetKey}`}
+                    label="Keterangan Tambahan"
+                    helperText="Dapat memilih lebih dari satu keterangan tambahan."
+                    placeholder="Pilih satu atau lebih keterangan tambahan..."
+                    options={KETERANGAN_OPTIONS}
+                    value={keterangan}
+                    onChange={setKeterangan}
+                    uppercaseLabel={true}
+                  />
                 </div>
 
                 {/* Tanda Tangan Touchscreen */}
@@ -810,18 +1139,42 @@ export const ELaporView: React.FC<ELaporViewProps> = ({
                   </p>
                 </div>
 
-                {/* 4 Pillars Summary */}
+                {/* 4 Pillars & Follow-up Summary */}
                 <div className="text-xs grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                  {item.kegiatanPenyadaran && (
+                    <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                      <strong className="text-[10px] text-slate-500 uppercase block mb-0.5">Kegiatan Penyadaran:</strong>
+                      <div className="text-slate-700 whitespace-pre-line leading-relaxed">{item.kegiatanPenyadaran}</div>
+                    </div>
+                  )}
+                  {item.kegiatanPencegahan && (
+                    <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                      <strong className="text-[10px] text-slate-500 uppercase block mb-0.5">Kegiatan Pencegahan:</strong>
+                      <div className="text-slate-700 whitespace-pre-line leading-relaxed">{item.kegiatanPencegahan}</div>
+                    </div>
+                  )}
                   {item.kegiatanPenangananRespon && (
-                    <div className="bg-slate-50 p-2 rounded-lg border border-slate-200">
-                      <strong className="text-[10px] text-slate-500 uppercase block">Respon Penanganan:</strong>
-                      <span className="text-slate-700">{item.kegiatanPenangananRespon}</span>
+                    <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                      <strong className="text-[10px] text-slate-500 uppercase block mb-0.5">Respon Penanganan:</strong>
+                      <div className="text-slate-700 whitespace-pre-line leading-relaxed">{item.kegiatanPenangananRespon}</div>
+                    </div>
+                  )}
+                  {item.kegiatanPelaporan && (
+                    <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                      <strong className="text-[10px] text-slate-500 uppercase block mb-0.5">Kegiatan Pelaporan:</strong>
+                      <div className="text-slate-700 whitespace-pre-line leading-relaxed">{item.kegiatanPelaporan}</div>
                     </div>
                   )}
                   {item.tindakLanjut && (
-                    <div className="bg-emerald-50/50 p-2 rounded-lg border border-emerald-200">
-                      <strong className="text-[10px] text-emerald-800 uppercase block">Tindak Lanjut:</strong>
-                      <span className="text-emerald-950 font-medium">{item.tindakLanjut}</span>
+                    <div className="bg-emerald-50/50 p-2.5 rounded-lg border border-emerald-200">
+                      <strong className="text-[10px] text-emerald-800 uppercase block mb-0.5">Tindak Lanjut Kasus:</strong>
+                      <div className="text-emerald-950 font-medium whitespace-pre-line leading-relaxed">{item.tindakLanjut}</div>
+                    </div>
+                  )}
+                  {item.keterangan && (
+                    <div className="bg-amber-50/50 p-2.5 rounded-lg border border-amber-200">
+                      <strong className="text-[10px] text-amber-800 uppercase block mb-0.5">Keterangan Tambahan:</strong>
+                      <div className="text-amber-950 whitespace-pre-line leading-relaxed">{item.keterangan}</div>
                     </div>
                   )}
                 </div>
@@ -1067,81 +1420,71 @@ export const ELaporView: React.FC<ELaporViewProps> = ({
                 />
               </div>
 
-              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
+              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-4">
                 <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
                   Mekanisme Kegiatan Penanganan SPANJU (4 Pilar):
                 </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
-                      1. Kegiatan Penyadaran
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={editPenyadaran}
-                      onChange={(e) => setEditPenyadaran(e.target.value)}
-                      className="w-full p-2 text-xs bg-white border border-slate-200 rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
-                      2. Kegiatan Pencegahan
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={editPencegahan}
-                      onChange={(e) => setEditPencegahan(e.target.value)}
-                      className="w-full p-2 text-xs bg-white border border-slate-200 rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
-                      3. Kegiatan Penanganan Respon
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={editRespon}
-                      onChange={(e) => setEditRespon(e.target.value)}
-                      className="w-full p-2 text-xs bg-white border border-slate-200 rounded-lg"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
-                      4. Kegiatan Pelaporan
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={editPelaporan}
-                      onChange={(e) => setEditPelaporan(e.target.value)}
-                      className="w-full p-2 text-xs bg-white border border-slate-200 rounded-lg"
-                    />
-                  </div>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <MultiSelectChecklistField
+                    key={`edit-penyadaran-${editingId}`}
+                    label="1. Kegiatan Penyadaran"
+                    helperText="Upaya membangun kesadaran, empati, dan perubahan perilaku siswa."
+                    placeholder="Pilih satu atau lebih kegiatan penyadaran..."
+                    options={PENYADARAN_OPTIONS}
+                    value={editPenyadaran}
+                    onChange={setEditPenyadaran}
+                  />
+                  <MultiSelectChecklistField
+                    key={`edit-pencegahan-${editingId}`}
+                    label="2. Kegiatan Pencegahan"
+                    helperText="Langkah antisipatif agar permasalahan tidak terulang."
+                    placeholder="Pilih satu atau lebih kegiatan pencegahan..."
+                    options={PENCEGAHAN_OPTIONS}
+                    value={editPencegahan}
+                    onChange={setEditPencegahan}
+                  />
+                  <MultiSelectChecklistField
+                    key={`edit-respon-${editingId}`}
+                    label="3. Kegiatan Penanganan Respon"
+                    helperText="Tindakan konkret setelah menerima laporan atau pengaduan."
+                    placeholder="Pilih satu atau lebih tindakan penanganan respon..."
+                    options={PENANGANAN_RESPON_OPTIONS}
+                    value={editRespon}
+                    onChange={setEditRespon}
+                  />
+                  <MultiSelectChecklistField
+                    key={`edit-pelaporan-${editingId}`}
+                    label="4. Kegiatan Pelaporan"
+                    helperText="Dokumentasi dan koordinasi tindak lanjut."
+                    placeholder="Pilih satu atau lebih bentuk pelaporan..."
+                    options={PELAPORAN_OPTIONS}
+                    value={editPelaporan}
+                    onChange={setEditPelaporan}
+                  />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Tindak Lanjut Kasus
-                  </label>
-                  <input
-                    type="text"
-                    value={editTindakLanjut}
-                    onChange={(e) => setEditTindakLanjut(e.target.value)}
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-800"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Keterangan Tambahan
-                  </label>
-                  <input
-                    type="text"
-                    value={editKeterangan}
-                    onChange={(e) => setEditKeterangan(e.target.value)}
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-800"
-                  />
-                </div>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <MultiSelectChecklistField
+                  key={`edit-tindak-lanjut-${editingId}`}
+                  label="Tindak Lanjut Kasus"
+                  helperText="Dapat memilih beberapa tindak lanjut kasus."
+                  placeholder="Pilih satu atau lebih tindak lanjut kasus..."
+                  options={TINDAK_LANJUT_OPTIONS}
+                  value={editTindakLanjut}
+                  onChange={setEditTindakLanjut}
+                  uppercaseLabel={true}
+                />
+                <MultiSelectChecklistField
+                  key={`edit-keterangan-${editingId}`}
+                  label="Keterangan Tambahan"
+                  helperText="Dapat memilih lebih dari satu keterangan tambahan."
+                  placeholder="Pilih satu atau lebih keterangan tambahan..."
+                  options={KETERANGAN_OPTIONS}
+                  value={editKeterangan}
+                  onChange={setEditKeterangan}
+                  uppercaseLabel={true}
+                />
               </div>
 
               <div className="pt-2">
@@ -1250,18 +1593,44 @@ export const ELaporView: React.FC<ELaporViewProps> = ({
                 <tr className="border-b border-slate-200">
                   <td className="py-1.5 font-bold text-slate-700 align-top">Mekanisme Penanganan</td>
                   <td className="py-1.5 align-top leading-relaxed">
-                    <ul className="list-disc pl-4 space-y-1">
-                      {printingRecord.kegiatanPenyadaran && <li><strong>Penyadaran:</strong> {printingRecord.kegiatanPenyadaran}</li>}
-                      {printingRecord.kegiatanPencegahan && <li><strong>Pencegahan:</strong> {printingRecord.kegiatanPencegahan}</li>}
-                      {printingRecord.kegiatanPenangananRespon && <li><strong>Penanganan Respon:</strong> {printingRecord.kegiatanPenangananRespon}</li>}
-                      {printingRecord.kegiatanPelaporan && <li><strong>Pelaporan:</strong> {printingRecord.kegiatanPelaporan}</li>}
+                    <ul className="list-disc pl-4 space-y-1.5">
+                      {printingRecord.kegiatanPenyadaran && (
+                        <li>
+                          <strong>Penyadaran:</strong>
+                          <div className="whitespace-pre-line">{printingRecord.kegiatanPenyadaran}</div>
+                        </li>
+                      )}
+                      {printingRecord.kegiatanPencegahan && (
+                        <li>
+                          <strong>Pencegahan:</strong>
+                          <div className="whitespace-pre-line">{printingRecord.kegiatanPencegahan}</div>
+                        </li>
+                      )}
+                      {printingRecord.kegiatanPenangananRespon && (
+                        <li>
+                          <strong>Penanganan Respon:</strong>
+                          <div className="whitespace-pre-line">{printingRecord.kegiatanPenangananRespon}</div>
+                        </li>
+                      )}
+                      {printingRecord.kegiatanPelaporan && (
+                        <li>
+                          <strong>Pelaporan:</strong>
+                          <div className="whitespace-pre-line">{printingRecord.kegiatanPelaporan}</div>
+                        </li>
+                      )}
                     </ul>
                   </td>
                 </tr>
                 <tr className="border-b border-slate-200">
-                  <td className="py-1.5 font-bold text-slate-700">Tindak Lanjut Kasus</td>
-                  <td className="py-1.5">: {printingRecord.tindakLanjut}</td>
+                  <td className="py-1.5 font-bold text-slate-700 align-top">Tindak Lanjut Kasus</td>
+                  <td className="py-1.5 align-top whitespace-pre-line leading-relaxed">: {printingRecord.tindakLanjut || '-'}</td>
                 </tr>
+                {printingRecord.keterangan && (
+                  <tr className="border-b border-slate-200">
+                    <td className="py-1.5 font-bold text-slate-700 align-top">Keterangan Tambahan</td>
+                    <td className="py-1.5 align-top whitespace-pre-line leading-relaxed">: {printingRecord.keterangan}</td>
+                  </tr>
+                )}
                 <tr>
                   <td className="py-1.5 font-bold text-slate-700">Status Penyelesaian</td>
                   <td className="py-1.5 font-bold text-emerald-700">: {printingRecord.status}</td>
