@@ -9,6 +9,8 @@ interface OfficialReportModalProps {
   namaPenandatangan?: string;
   jabatanPenandatangan?: string;
   nipPenandatangan?: string;
+  labelPenandatangan?: string;
+  useCustomPenandatangan?: boolean;
   tandaTanganUrl?: string;
   namaKepalaSekolah?: string;
   nipKepalaSekolah?: string;
@@ -25,6 +27,8 @@ export const OfficialReportModal: React.FC<OfficialReportModalProps> = ({
   namaPenandatangan = 'Wiwik Ismiati, S.Pd',
   jabatanPenandatangan = 'Koordinator TPPK / Guru BK',
   nipPenandatangan = '19831116 200904 2 003',
+  labelPenandatangan = 'Mengetahui/Mengesahkan,',
+  useCustomPenandatangan = false,
   tandaTanganUrl = '',
   namaKepalaSekolah = 'Nur Fadilah, S.Pd,.M.Pd',
   nipKepalaSekolah = '19860410 201001 2 030',
@@ -34,17 +38,24 @@ export const OfficialReportModal: React.FC<OfficialReportModalProps> = ({
   children,
 }) => {
   const [selectedNama, setSelectedNama] = React.useState(() => {
+    if (useCustomPenandatangan) return namaPenandatangan || '-';
     const name = (namaPenandatangan || '').toLowerCase();
     if (name.includes('eki')) return 'Eki Febriani, S.Pd';
     return 'Wiwik Ismiati, S.Pd';
   });
   const [selectedNip, setSelectedNip] = React.useState(() => {
+    if (useCustomPenandatangan) return nipPenandatangan || '';
     const name = (namaPenandatangan || '').toLowerCase();
     if (name.includes('eki')) return '19940214 202221 2 014';
     return nipPenandatangan || '19831116 200904 2 003';
   });
 
   React.useEffect(() => {
+    if (useCustomPenandatangan) {
+      setSelectedNama(namaPenandatangan || '-');
+      setSelectedNip(nipPenandatangan || '');
+      return;
+    }
     const name = (namaPenandatangan || '').toLowerCase();
     if (name.includes('eki')) {
       setSelectedNama('Eki Febriani, S.Pd');
@@ -53,7 +64,7 @@ export const OfficialReportModal: React.FC<OfficialReportModalProps> = ({
       setSelectedNama('Wiwik Ismiati, S.Pd');
       setSelectedNip(nipPenandatangan || '19831116 200904 2 003');
     }
-  }, [namaPenandatangan, nipPenandatangan]);
+  }, [namaPenandatangan, nipPenandatangan, useCustomPenandatangan]);
 
   if (!isOpen) return null;
 
@@ -143,30 +154,32 @@ export const OfficialReportModal: React.FC<OfficialReportModalProps> = ({
         </div>
 
         {/* Signer Selection Bar (No-print) */}
-        <div className="bg-blue-50 border-b border-blue-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs no-print">
-          <span className="font-bold text-blue-900 flex items-center gap-1.5">
-            <span>Pilih Koordinator TPPK / Guru BK:</span>
-          </span>
-          <div className="flex items-center gap-2">
-            <select
-              value={selectedNama}
-              onChange={(e) => {
-                const val = e.target.value.toLowerCase();
-                if (val.includes('eki')) {
-                  setSelectedNama('Eki Febriani, S.Pd');
-                  setSelectedNip('19940214 202221 2 014');
-                } else {
-                  setSelectedNama('Wiwik Ismiati, S.Pd');
-                  setSelectedNip('19831116 200904 2 003');
-                }
-              }}
-              className="bg-white border border-blue-300 rounded-lg px-3 py-1 font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500 cursor-pointer"
-            >
-              <option value="Wiwik Ismiati, S.Pd">Wiwik Ismiati, S.Pd (NIP. 19831116 200904 2 003)</option>
-              <option value="Eki Febriani, S.Pd">Eki Febriani, S.Pd (NIP. 19940214 202221 2 014)</option>
-            </select>
+        {!useCustomPenandatangan && (
+          <div className="bg-blue-50 border-b border-blue-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs no-print">
+            <span className="font-bold text-blue-900 flex items-center gap-1.5">
+              <span>Pilih Koordinator TPPK / Guru BK:</span>
+            </span>
+            <div className="flex items-center gap-2">
+              <select
+                value={selectedNama}
+                onChange={(e) => {
+                  const val = e.target.value.toLowerCase();
+                  if (val.includes('eki')) {
+                    setSelectedNama('Eki Febriani, S.Pd');
+                    setSelectedNip('19940214 202221 2 014');
+                  } else {
+                    setSelectedNama('Wiwik Ismiati, S.Pd');
+                    setSelectedNip('19831116 200904 2 003');
+                  }
+                }}
+                className="bg-white border border-blue-300 rounded-lg px-3 py-1 font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500 cursor-pointer"
+              >
+                <option value="Wiwik Ismiati, S.Pd">Wiwik Ismiati, S.Pd (NIP. 19831116 200904 2 003)</option>
+                <option value="Eki Febriani, S.Pd">Eki Febriani, S.Pd (NIP. 19940214 202221 2 014)</option>
+              </select>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Document Body simulating real A4 page */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-8 flex justify-center bg-slate-200/70">
@@ -187,15 +200,15 @@ export const OfficialReportModal: React.FC<OfficialReportModalProps> = ({
               </div>
 
               <div className="grid grid-cols-2 gap-6 text-center text-xs">
-                {/* Left: Koordinator / Petugas */}
+                {/* Left: Koordinator / Petugas / Tamu */}
                 <div className="flex flex-col items-center">
-                  <div className="font-semibold text-slate-700">Mengetahui/Mengesahkan,</div>
+                  <div className="font-semibold text-slate-700">{labelPenandatangan}</div>
                   <div className="font-medium text-slate-600">{jabatanPenandatangan}</div>
                   <div className="h-20 flex items-center justify-center my-1 w-full">
                     {tandaTanganUrl ? (
                       <img
                         src={tandaTanganUrl}
-                        alt="Tanda Tangan Petugas"
+                        alt={`Tanda Tangan ${selectedNama}`}
                         className="max-h-16 max-w-[140px] object-contain"
                       />
                     ) : (
@@ -207,7 +220,9 @@ export const OfficialReportModal: React.FC<OfficialReportModalProps> = ({
                   <div className="font-bold underline text-slate-900">
                     {selectedNama}
                   </div>
-                  <div className="text-[11px] text-slate-700">NIP. {selectedNip}</div>
+                  {selectedNip && (
+                    <div className="text-[11px] text-slate-700">NIP. {selectedNip}</div>
+                  )}
                 </div>
 
                 {/* Right: Kepala Sekolah (UPPERCASE) */}

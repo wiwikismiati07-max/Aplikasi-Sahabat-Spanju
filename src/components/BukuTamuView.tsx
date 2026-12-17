@@ -48,6 +48,7 @@ export const BukuTamuView: React.FC<BukuTamuViewProps> = ({
   const [hariTanggal, setHariTanggal] = useState(getTodayIndoDate());
   const [waktu, setWaktu] = useState(getCurrentWibTime());
   const [namaTamu, setNamaTamu] = useState('');
+  const [nipNik, setNipNik] = useState('');
   const [asalInstansi, setAsalInstansi] = useState('');
   const [jabatan, setJabatan] = useState('');
   const [maksudKunjungan, setMaksudKunjungan] = useState('');
@@ -63,6 +64,7 @@ export const BukuTamuView: React.FC<BukuTamuViewProps> = ({
     setHariTanggal(getTodayIndoDate());
     setWaktu(getCurrentWibTime());
     setNamaTamu('');
+    setNipNik('');
     setAsalInstansi('');
     setJabatan('');
     setMaksudKunjungan('');
@@ -77,6 +79,7 @@ export const BukuTamuView: React.FC<BukuTamuViewProps> = ({
     setHariTanggal(record.hariTanggal || '');
     setWaktu(record.waktu || record.jamKedatangan || '');
     setNamaTamu(record.namaTamu || record.namaLengkap || '');
+    setNipNik(record.nipNik || '');
     setAsalInstansi(record.asalInstansi || record.instansiAsal || '');
     setJabatan(record.jabatan || '');
     setMaksudKunjungan(record.maksudKunjungan || record.tujuanKunjungan || '');
@@ -100,6 +103,7 @@ export const BukuTamuView: React.FC<BukuTamuViewProps> = ({
         hariTanggal,
         waktu,
         namaTamu,
+        nipNik: nipNik.trim(),
         asalInstansi,
         jabatan,
         maksudKunjungan,
@@ -110,6 +114,7 @@ export const BukuTamuView: React.FC<BukuTamuViewProps> = ({
         hariTanggal,
         waktu,
         namaTamu,
+        nipNik: nipNik.trim(),
         asalInstansi,
         jabatan,
         maksudKunjungan,
@@ -204,18 +209,32 @@ export const BukuTamuView: React.FC<BukuTamuViewProps> = ({
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Nama Lengkap Tamu (Gelar)
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={namaTamu}
-                  onChange={(e) => setNamaTamu(e.target.value)}
-                  placeholder="Contoh: Drs. H. Bambang Subagyo, M.Pd"
-                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-slate-500 text-slate-800 font-semibold"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Nama Lengkap Tamu (Gelar)
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={namaTamu}
+                    onChange={(e) => setNamaTamu(e.target.value)}
+                    placeholder="Contoh: Drs. H. Bambang Subagyo, M.Pd"
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-slate-500 text-slate-800 font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    NIP (Opsional / Kosongkan jika Non-ASN)
+                  </label>
+                  <input
+                    type="text"
+                    value={nipNik}
+                    onChange={(e) => setNipNik(e.target.value)}
+                    placeholder="Contoh: 19720514 199803 1 004"
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-slate-500 text-slate-800 font-mono"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -335,9 +354,14 @@ export const BukuTamuView: React.FC<BukuTamuViewProps> = ({
                   </span>
                   <div>
                     <h4 className="text-sm font-bold text-slate-900">{item.namaTamu}</h4>
-                    <span className="text-[11px] text-slate-500 font-medium">
+                    <span className="text-[11px] text-slate-500 font-medium block">
                       {item.asalInstansi} {item.jabatan ? `(${item.jabatan})` : ''}
                     </span>
+                    {item.nipNik && (
+                      <span className="text-[10px] text-slate-500 font-mono block mt-0.5">
+                        NIP. {item.nipNik}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -434,10 +458,12 @@ export const BukuTamuView: React.FC<BukuTamuViewProps> = ({
           isOpen={!!printingRecord}
           onClose={() => setPrintingRecord(null)}
           judulDokumen="BUKU TAMU KEDINASAN"
+          useCustomPenandatangan={true}
+          labelPenandatangan="Tamu Kedinasan,"
           tandaTanganUrl={printingRecord.tandaTanganUrl}
-          namaPenandatangan={printingRecord.namaTamu}
-          jabatanPenandatangan={printingRecord.jabatan || 'Tamu Kedinasan'}
-          nipPenandatangan=""
+          namaPenandatangan={printingRecord.namaTamu || printingRecord.namaLengkap || '-'}
+          jabatanPenandatangan={printingRecord.jabatan?.trim() || 'Tamu Kedinasan'}
+          nipPenandatangan={printingRecord.nipNik?.trim() || ''}
           namaKepalaSekolah="Nur Fadilah, S.Pd,.M.Pd"
           nipKepalaSekolah="19860410 201001 2 030"
           tanggalDokumen={`Pasuruan, ${printingRecord.hariTanggal.split(',')[1] || printingRecord.hariTanggal}`}
@@ -451,15 +477,19 @@ export const BukuTamuView: React.FC<BukuTamuViewProps> = ({
                 </tr>
                 <tr className="border-b border-slate-200">
                   <td className="py-1.5 font-bold text-slate-700">Waktu Kehadiran</td>
-                  <td className="py-1.5">: {printingRecord.waktu}</td>
+                  <td className="py-1.5">: {printingRecord.waktu || printingRecord.jamKedatangan || '-'}</td>
                 </tr>
                 <tr className="border-b border-slate-200">
                   <td className="py-1.5 font-bold text-slate-700">Nama Tamu</td>
-                  <td className="py-1.5 font-bold">: {printingRecord.namaTamu}</td>
+                  <td className="py-1.5 font-bold">: {printingRecord.namaTamu || printingRecord.namaLengkap || '-'}</td>
+                </tr>
+                <tr className="border-b border-slate-200">
+                  <td className="py-1.5 font-bold text-slate-700">NIP</td>
+                  <td className="py-1.5 font-mono">: {printingRecord.nipNik?.trim() || '-'}</td>
                 </tr>
                 <tr className="border-b border-slate-200">
                   <td className="py-1.5 font-bold text-slate-700">Asal Instansi / Lembaga</td>
-                  <td className="py-1.5">: {printingRecord.asalInstansi}</td>
+                  <td className="py-1.5">: {printingRecord.asalInstansi || printingRecord.instansiAsal || '-'}</td>
                 </tr>
                 <tr className="border-b border-slate-200">
                   <td className="py-1.5 font-bold text-slate-700">Jabatan</td>
@@ -467,7 +497,7 @@ export const BukuTamuView: React.FC<BukuTamuViewProps> = ({
                 </tr>
                 <tr className="border-b border-slate-200">
                   <td className="py-1.5 font-bold text-slate-700 align-top">Maksud / Tujuan Kunjungan</td>
-                  <td className="py-1.5 align-top leading-relaxed">: {printingRecord.maksudKunjungan}</td>
+                  <td className="py-1.5 align-top leading-relaxed">: {printingRecord.maksudKunjungan || printingRecord.tujuanKunjungan || '-'}</td>
                 </tr>
                 <tr>
                   <td className="py-1.5 font-bold text-slate-700">Penerima Tamu</td>
