@@ -9,6 +9,7 @@ import {
   Sparkles,
   X,
   Building,
+  Lock,
 } from 'lucide-react';
 import { BukuTamuRecord } from '../types';
 import {
@@ -51,6 +52,8 @@ export const BukuTamuView: React.FC<BukuTamuViewProps> = ({
   const [jabatan, setJabatan] = useState('');
   const [maksudKunjungan, setMaksudKunjungan] = useState('');
   const [tandaTanganUrl, setTandaTanganUrl] = useState('');
+  const [originalSignatureUrl, setOriginalSignatureUrl] = useState('');
+  const [isSignatureUnlocked, setIsSignatureUnlocked] = useState(false);
 
   // Print Modal
   const [printingRecord, setPrintingRecord] = useState<BukuTamuRecord | null>(null);
@@ -64,6 +67,8 @@ export const BukuTamuView: React.FC<BukuTamuViewProps> = ({
     setJabatan('');
     setMaksudKunjungan('');
     setTandaTanganUrl('');
+    setOriginalSignatureUrl('');
+    setIsSignatureUnlocked(false);
     setIsFormOpen(false);
   };
 
@@ -76,6 +81,8 @@ export const BukuTamuView: React.FC<BukuTamuViewProps> = ({
     setJabatan(record.jabatan || '');
     setMaksudKunjungan(record.maksudKunjungan || record.tujuanKunjungan || '');
     setTandaTanganUrl(record.tandaTanganUrl || '');
+    setOriginalSignatureUrl(record.tandaTanganUrl || '');
+    setIsSignatureUnlocked(false);
     setIsFormOpen(true);
   };
 
@@ -87,6 +94,8 @@ export const BukuTamuView: React.FC<BukuTamuViewProps> = ({
     }
 
     if (editingId) {
+      const finalSignature =
+        isAdmin && isSignatureUnlocked ? tandaTanganUrl : originalSignatureUrl;
       onUpdateTamu(editingId, {
         hariTanggal,
         waktu,
@@ -94,7 +103,7 @@ export const BukuTamuView: React.FC<BukuTamuViewProps> = ({
         asalInstansi,
         jabatan,
         maksudKunjungan,
-        tandaTanganUrl,
+        tandaTanganUrl: finalSignature,
       });
     } else {
       onAddTamu({
@@ -110,6 +119,8 @@ export const BukuTamuView: React.FC<BukuTamuViewProps> = ({
     }
     resetForm();
   };
+
+  const isSignatureLocked = editingId !== null && (!isAdmin || !isSignatureUnlocked);
 
   return (
     <div className="w-full space-y-6">
@@ -254,8 +265,29 @@ export const BukuTamuView: React.FC<BukuTamuViewProps> = ({
                 <TouchSignaturePad
                   label="Tanda Tangan Digital Tamu (Layar Sentuh)"
                   initialSignature={tandaTanganUrl}
-                  onSave={setTandaTanganUrl}
-                  onClear={() => setTandaTanganUrl('')}
+                  isLocked={isSignatureLocked}
+                  canUnlock={isAdmin && editingId !== null}
+                  onUnlock={() => setIsSignatureUnlocked(true)}
+                  canLockAgain={isAdmin && editingId !== null && isSignatureUnlocked}
+                  onLockAgain={() => setIsSignatureUnlocked(false)}
+                  lockedLabel="Terkunci Otomatis Setelah Tersimpan"
+                  lockedNotice={
+                    isAdmin
+                      ? 'Tanda tangan tamu terkunci otomatis. Klik tombol di samping jika Operator ingin mengedit atau menghapus TTD.'
+                      : 'Tanda tangan digital tamu terkunci otomatis setelah data tersimpan. Hanya Operator yang dapat mengedit atau menghapus TTD.'
+                  }
+                  unlockLabel="Edit / Hapus TTD (Khusus Operator)"
+                  clearLabel="Hapus TTD Tamu"
+                  onSave={(url) => {
+                    if (!isSignatureLocked) {
+                      setTandaTanganUrl(url);
+                    }
+                  }}
+                  onClear={() => {
+                    if (!isSignatureLocked) {
+                      setTandaTanganUrl('');
+                    }
+                  }}
                 />
               </div>
 
@@ -369,6 +401,27 @@ export const BukuTamuView: React.FC<BukuTamuViewProps> = ({
                     {item.maksudKunjungan}
                   </p>
                 </div>
+
+                {item.tandaTanganUrl && (
+                  <div className="sm:col-span-2 flex items-center justify-between gap-3 bg-emerald-50/60 border border-emerald-200 rounded-xl px-3 py-2">
+                    <div className="flex items-center gap-2">
+                      <Lock className="w-3.5 h-3.5 text-emerald-700 flex-shrink-0" />
+                      <div>
+                        <span className="text-[11px] font-bold text-emerald-900 block">
+                          Tanda Tangan Digital Tamu Tersimpan &amp; Terkunci Otomatis
+                        </span>
+                        <span className="text-[10px] text-emerald-700">
+                          Hanya Operator yang dapat membuka kunci untuk mengedit atau menghapus tanda tangan.
+                        </span>
+                      </div>
+                    </div>
+                    <img
+                      src={item.tandaTanganUrl}
+                      alt={`TTD ${item.namaTamu}`}
+                      className="h-10 w-24 object-contain bg-white rounded-lg border border-emerald-200 px-1 flex-shrink-0"
+                    />
+                  </div>
+                )}
               </div>
             </div>
           ))
