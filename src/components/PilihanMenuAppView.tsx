@@ -21,7 +21,6 @@ import {
   GraduationCap,
   ChevronLeft,
   ChevronRight,
-  Globe,
 } from 'lucide-react';
 import { ActiveTab, SurveiKepuasanRecord, UserProfile } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -34,15 +33,13 @@ interface PilihanMenuAppViewProps {
 }
 
 interface MenuAppCard {
-  id: ActiveTab | 'arsip_google_sites';
+  id: ActiveTab;
   title: string;
   subtitle: string;
   category: 'prioritas' | 'inovasi' | 'master';
   badge?: string;
   icon: React.ComponentType<{ className?: string }>;
   iconBg: string;
-  isExternalLink?: boolean;
-  externalUrl?: string;
 }
 
 export const PilihanMenuAppView: React.FC<PilihanMenuAppViewProps> = ({
@@ -197,17 +194,6 @@ export const PilihanMenuAppView: React.FC<PilihanMenuAppViewProps> = ({
       icon: GraduationCap,
       iconBg: currentUser.role === 'admin' || currentUser.role === 'operator' ? 'bg-blue-700' : 'bg-slate-500',
     },
-    {
-      id: 'arsip_google_sites',
-      title: 'ARSIP KEGIATAN SPANJU',
-      subtitle: 'PORTAL DOKUMENTASI GOOGLE SITES',
-      category: 'inovasi',
-      badge: 'Web Portal',
-      icon: Globe,
-      iconBg: 'bg-slate-900',
-      isExternalLink: true,
-      externalUrl: 'https://sites.google.com/view/berandapasstemenanspanju/home',
-    },
   ];
 
   const filteredCards = useMemo(() => {
@@ -222,11 +208,7 @@ export const PilihanMenuAppView: React.FC<PilihanMenuAppViewProps> = ({
   }, [allCards, activeCategory, searchQuery]);
 
   const handleCardClick = (card: MenuAppCard) => {
-    if (card.isExternalLink && card.externalUrl) {
-      window.open(card.externalUrl, '_blank', 'noopener,noreferrer');
-    } else if (card.id !== 'arsip_google_sites') {
-      onSelectTab(card.id as ActiveTab);
-    }
+    onSelectTab(card.id);
   };
 
   return (
